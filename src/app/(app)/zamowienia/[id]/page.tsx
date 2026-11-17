@@ -197,6 +197,23 @@ export default async function ZamowienieDetailPage({
               stageCompletions: {
                 select: { stage: true, notes: true },
               },
+              guidelinePoints: {
+                orderBy: { sortOrder: "asc" },
+                select: {
+                  id: true,
+                  kind: true,
+                  text: true,
+                  images: {
+                    orderBy: { sortOrder: "asc" },
+                    select: { id: true, url: true, alt: true },
+                  },
+                },
+              },
+              guidelineImages: {
+                where: { pointId: null },
+                orderBy: { sortOrder: "asc" },
+                select: { id: true, kind: true, url: true, alt: true },
+              },
             },
           },
           variantSplits: {
@@ -415,6 +432,23 @@ export default async function ZamowienieDetailPage({
           },
           stageCompletions: {
             select: { stage: true, notes: true },
+          },
+          guidelinePoints: {
+            orderBy: { sortOrder: "asc" },
+            select: {
+              id: true,
+              kind: true,
+              text: true,
+              images: {
+                orderBy: { sortOrder: "asc" },
+                select: { id: true, url: true, alt: true },
+              },
+            },
+          },
+          guidelineImages: {
+            where: { pointId: null },
+            orderBy: { sortOrder: "asc" },
+            select: { id: true, kind: true, url: true, alt: true },
           },
         },
       },

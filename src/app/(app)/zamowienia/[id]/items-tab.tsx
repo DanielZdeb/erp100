@@ -131,11 +131,32 @@ const GUIDELINE_SECTIONS: {
   kind: GuidelineKind;
   label: string;
   stage: string;
+  dbKind: "PRODUCTION" | "IMPORT" | "USER_MANUAL";
 }[] = [
-  { kind: "production", label: "Wytyczne produkcyjne", stage: "PRODUKCJA" },
-  { kind: "import", label: "Wytyczne importowe", stage: "IMPORT" },
-  { kind: "manual", label: "Instrukcja obsługi", stage: "DOKUMENTACJA" },
+  { kind: "production", label: "Wytyczne produkcyjne", stage: "PRODUKCJA", dbKind: "PRODUCTION" },
+  { kind: "import", label: "Wytyczne importowe", stage: "IMPORT", dbKind: "IMPORT" },
+  { kind: "manual", label: "Instrukcja obsługi", stage: "DOKUMENTACJA", dbKind: "USER_MANUAL" },
 ];
+
+// Punkty (ProductGuidelinePoint) i grafiki sekcji (ProductGuidelineImage z pointId=null)
+// — te same co na /produkty/[id]/wytyczne.
+function getGuidelinePoints(item: Item, kind: GuidelineKind) {
+  const dbKind = GUIDELINE_SECTIONS.find((s) => s.kind === kind)!.dbKind;
+  return (item.product.guidelinePoints ?? []).filter((p) => p.kind === dbKind);
+}
+
+function getGuidelineSectionImages(item: Item, kind: GuidelineKind) {
+  const dbKind = GUIDELINE_SECTIONS.find((s) => s.kind === kind)!.dbKind;
+  return (item.product.guidelineImages ?? []).filter((i) => i.kind === dbKind);
+}
+
+function hasGuidelineSection(item: Item, kind: GuidelineKind): boolean {
+  return (
+    !!getGuidelineContent(item, kind) ||
+    getGuidelinePoints(item, kind).length > 0 ||
+    getGuidelineSectionImages(item, kind).length > 0
+  );
+}
 
 function getStageNote(item: Item, stage: string): string | null {
   const n = item.product.stageCompletions.find((s) => s.stage === stage)?.notes;
@@ -156,12 +177,12 @@ function getGuidelineContent(item: Item, kind: GuidelineKind): string | null {
 }
 
 function hasAnyGuideline(item: Item): boolean {
-  return GUIDELINE_SECTIONS.some((s) => !!getGuidelineContent(item, s.kind));
+  return GUIDELINE_SECTIONS.some((s) => hasGuidelineSection(item, s.kind));
 }
 
 function guidelinesTooltipLabel(item: Item): string {
-  const filled = GUIDELINE_SECTIONS.filter(
-    (s) => !!getGuidelineContent(item, s.kind),
+  const filled = GUIDELINE_SECTIONS.filter((s) =>
+    hasGuidelineSection(item, s.kind),
   ).length;
   return `Wytyczne i instrukcja (${filled}/${GUIDELINE_SECTIONS.length})`;
 }
@@ -213,6 +234,18 @@ type Item = {
     importGuidelines: string | null;
     userManual: string | null;
     stageCompletions: { stage: string; notes: string | null }[];
+    guidelinePoints?: {
+      id: string;
+      kind: string;
+      text: string;
+      images: { id: string; url: string; alt: string | null }[];
+    }[];
+    guidelineImages?: {
+      id: string;
+      kind: string;
+      url: string;
+      alt: string | null;
+    }[];
     cbmPerUnit: number | null;
     unitsPerBox: number | null;
     unitsPerPallet: number | null;
@@ -3440,11 +3473,14 @@ function GuidelinesModal({
           <div className="space-y-4 max-h-[65vh] overflow-y-auto pr-1">
             {GUIDELINE_SECTIONS.map((s) => {
               const content = getGuidelineContent(item, s.kind);
+              const points = getGuidelinePoints(item, s.kind);
+              const sectionImages = getGuidelineSectionImages(item, s.kind);
+              const filled = hasGuidelineSection(item, s.kind);
               return (
                 <section key={s.kind} className="space-y-1.5">
                   <h3 className="text-sm font-medium flex items-center gap-2">
                     {s.label}
-                    {content ? (
+                    {filled ? (
                       <span className="text-[10px] text-emerald-700 bg-emerald-50 ring-1 ring-emerald-200 rounded px-1.5 py-0.5">
                         uzupełnione
                       </span>
@@ -3454,9 +3490,35 @@ function GuidelinesModal({
                       </span>
                     )}
                   </h3>
-                  {content ? (
-                    <div className="text-sm whitespace-pre-wrap p-3 rounded-md bg-muted/40">
-                      {content}
+                  {filled ? (
+                    <div className="space-y-2">
+                      {content && (
+                        <div className="text-sm whitespace-pre-wrap p-3 rounded-md bg-muted/40">
+                          {content}
+                        </div>
+                      )}
+                      {sectionImages.length > 0 && (
+                        <GuidelineThumbs images={sectionImages} />
+                      )}
+                      {points.length > 0 && (
+                        <ol className="space-y-2">
+                          {points.map((p, idx) => (
+                            <li key={p.id} className="flex gap-2.5">
+                              <span className="shrink-0 size-6 rounded-full bg-muted ring-1 ring-border text-xs flex items-center justify-center tabular-nums">
+                                {idx + 1}
+                              </span>
+                              <div className="min-w-0 flex-1 space-y-1.5 pt-0.5">
+                                <div className="text-sm whitespace-pre-wrap break-words">
+                                  {p.text}
+                                </div>
+                                {p.images.length > 0 && (
+                                  <GuidelineThumbs images={p.images} />
+                                )}
+                              </div>
+                            </li>
+                          ))}
+                        </ol>
+                      )}
                     </div>
                   ) : (
                     <p className="text-xs text-muted-foreground italic">
@@ -3480,6 +3542,34 @@ function GuidelinesModal({
         )}
       </DialogContent>
     </Dialog>
+  );
+}
+
+function GuidelineThumbs({
+  images,
+}: {
+  images: { id: string; url: string; alt: string | null }[];
+}) {
+  return (
+    <div className="flex flex-wrap gap-2">
+      {images.map((img) => (
+        <a
+          key={img.id}
+          href={img.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="block size-20 rounded-md overflow-hidden ring-1 ring-border bg-muted hover:ring-primary"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={img.url}
+            alt={img.alt ?? ""}
+            loading="lazy"
+            className="size-full object-cover"
+          />
+        </a>
+      ))}
+    </div>
   );
 }
 
