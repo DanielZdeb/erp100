@@ -798,6 +798,25 @@ export default async function ProduktyPage({
     });
   }
 
+  // Prowizja/cło/logistyka komponentu ZESTAW — z NAJNOWSZEJ pozycji, która
+  // MA niezerowy snapshot. Cena zakupu dalej z najnowszej pozycji
+  // (componentLastByProduct). Bez tego świeże zamówienie PLANOWANE (brak
+  // snapshotu) zerowało koszty importu komponentu w zestawie — np. Nogi do
+  // stołu V2 pokazywały 135 zł zamiast ~211 zł landed.
+  const componentEconByProduct = new Map<string, EconRecord>();
+  for (const it of componentItemsAllStatus) {
+    if (componentEconByProduct.has(it.productId)) continue;
+    const e = econByItemId.get(it.id);
+    if (
+      e &&
+      (e.prowizjaPerUnitPln > 0 ||
+        e.cloPerUnitPln > 0 ||
+        e.logisticsPerUnitPln > 0)
+    ) {
+      componentEconByProduct.set(it.productId, e);
+    }
+  }
+
   // Snapshot cache ekonomiki — wiersze policzone w locie dla produktów bez
   // świeżego snapshotu (lub takich u których snapshot nie pasuje: ZESTAW,
   // bundle override, engine override). Zapisywane fire-and-forget przez
@@ -1517,9 +1536,8 @@ export default async function ProduktyPage({
                       }
                       // Reszta kosztów (logistyka shared, prowizja, cło) —
                       // z calc kontenera ostatniego zamówienia komponentu.
-                      const compEcon = compLast
-                        ? econByItemId.get(compLast.id) ?? null
-                        : null;
+                      const compEcon =
+                        componentEconByProduct.get(c.componentId) ?? null;
                       // Brak econ snapshotu (komponent PL albo import bez
                       // calc kontenera) = 0 dla tego komponentu — tak samo
                       // jak w wierszach komponentow (↳) ponizej. Wczesniej
@@ -2552,9 +2570,8 @@ export default async function ProduktyPage({
                         const compLast = componentLastByProduct.get(
                           pc.componentId,
                         );
-                        const compEcon = compLast
-                          ? econByItemId.get(compLast.id) ?? null
-                          : null;
+                        const compEcon =
+                          componentEconByProduct.get(pc.componentId) ?? null;
                         const compHistory =
                           historyByProduct.get(pc.componentId) ?? [];
                         // Cena komponentu (CNY/USD × kurs) z ostatniego zamówienia.
@@ -2610,9 +2627,9 @@ export default async function ProduktyPage({
                             const subLast = componentLastByProduct.get(
                               sub.componentId,
                             );
-                            const subEcon = subLast
-                              ? econByItemId.get(subLast.id) ?? null
-                              : null;
+                            const subEcon =
+                              componentEconByProduct.get(sub.componentId) ??
+                              null;
                             const sCny =
                               subLast?.unitPriceCny ??
                               sub.component.defaultUnitPriceCny ??
