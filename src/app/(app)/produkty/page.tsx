@@ -1440,9 +1440,6 @@ export default async function ProduktyPage({
                     let prowizjaSum = 0;
                     let cloSum = 0;
                     let anyPurchaseMissing = false;
-                    let anyLogisticsMissing = false;
-                    let anyProwizjaMissing = false;
-                    let anyCloMissing = false;
                     // Rozwijamy zagniezdzone zestawy do prostych komponentow
                     // importowanych. Krzeslo TYP A (ZESTAW) w Zestaw stol+krzesla
                     // -> siedzisko + 2x noga + montaz, kazdy razy 6 krzesel.
@@ -1523,31 +1520,22 @@ export default async function ProduktyPage({
                       const compEcon = compLast
                         ? econByItemId.get(compLast.id) ?? null
                         : null;
-                      // Dla komponentow PL (brak importu, compLast == null)
-                      // logistyka/clo/prowizja = 0 (produkt krajowy nie ma
-                      // logistyki morskiej). Dla importu z compLast ale bez
-                      // econ snapshot — wciaz traktujemy jako missing.
-                      if (compLast == null) {
-                        // PL: 0 kosztow importu (uznajemy ze zsumujemy bez nich).
-                      } else {
-                        const compLog = compEcon?.logisticsPerUnitPln ?? null;
-                        const compProw = compEcon?.prowizjaPerUnitPln ?? null;
-                        const compClo = compEcon?.cloPerUnitPln ?? null;
-                        if (compLog == null) anyLogisticsMissing = true;
-                        else logisticsSum += compLog * c.quantity;
-                        if (compProw == null) anyProwizjaMissing = true;
-                        else prowizjaSum += compProw * c.quantity;
-                        if (compClo == null) anyCloMissing = true;
-                        else cloSum += compClo * c.quantity;
-                      }
+                      // Brak econ snapshotu (komponent PL albo import bez
+                      // calc kontenera) = 0 dla tego komponentu — tak samo
+                      // jak w wierszach komponentow (↳) ponizej. Wczesniej
+                      // jeden brakujacy komponent zerowal sume CALEGO zestawu
+                      // (np. Nogi do stolu bez calc → znikaly koszty 6 krzesel).
+                      logisticsSum += (compEcon?.logisticsPerUnitPln ?? 0) * c.quantity;
+                      prowizjaSum += (compEcon?.prowizjaPerUnitPln ?? 0) * c.quantity;
+                      cloSum += (compEcon?.cloPerUnitPln ?? 0) * c.quantity;
                     }
                     // Nie nadpisuj bundlePurchasePln jeśli już ustawiony
                     // z defaultUnitPricePln (cena bazowa zestawu ma priorytet).
                     if (bundlePurchasePln == null && !anyPurchaseMissing)
                       bundlePurchasePln = purchaseSum;
-                    if (!anyLogisticsMissing) bundleLogisticsPln = logisticsSum;
-                    if (!anyProwizjaMissing) bundleProwizjaPln = prowizjaSum;
-                    if (!anyCloMissing) bundleCloPln = cloSum;
+                    bundleLogisticsPln = logisticsSum;
+                    bundleProwizjaPln = prowizjaSum;
+                    bundleCloPln = cloSum;
                   }
                   // Wyciągamy prowizję/cło z calc kontenera ostatniego
                   // zamówienia żeby marża i suma „koszty z Chin" były 1:1
