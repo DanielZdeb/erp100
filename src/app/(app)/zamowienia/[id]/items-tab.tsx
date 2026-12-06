@@ -2295,9 +2295,12 @@ function ChannelCells({
             ch,
             "commissionPct",
           );
+          // Gdy kategoria pusta — kalkulacja (page.tsx) bierze wartość
+          // z pozycji (ItemSaleChannel), więc pokazujemy ją zamiast „—".
+          const pct = res.value ?? channel?.commissionPct ?? null;
           return (
             <CategoryDefaultInput
-              value={res.value != null ? res.value * 100 : null}
+              value={pct != null ? pct * 100 : null}
               mode="percent"
               sourceCategoryId={res.sourceCategoryId}
               sourceCategoryName={res.sourceCategoryName}
@@ -2329,7 +2332,7 @@ function ChannelCells({
           );
           return (
             <CategoryDefaultInput
-              value={res.value}
+              value={res.value ?? channel?.customerShippingPln ?? null}
               mode="money"
               sourceCategoryId={res.sourceCategoryId}
               sourceCategoryName={res.sourceCategoryName}
@@ -2361,7 +2364,7 @@ function ChannelCells({
             );
             return (
               <CategoryDefaultInput
-                value={res.value}
+                value={res.value ?? channel?.otherCostPln ?? null}
                 mode="money"
                 sourceCategoryId={res.sourceCategoryId}
                 sourceCategoryName={res.sourceCategoryName}
@@ -2394,7 +2397,7 @@ function ChannelCells({
             );
             return (
               <CategoryDefaultInput
-                value={res.value}
+                value={res.value ?? channel?.adCostPln ?? null}
                 mode="money"
                 sourceCategoryId={res.sourceCategoryId}
                 sourceCategoryName={res.sourceCategoryName}
